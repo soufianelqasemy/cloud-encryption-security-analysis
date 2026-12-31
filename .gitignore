@@ -1,0 +1,35 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.egg-info/
+dist/
+build/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Temporary cloned open-source SDK repositories & scan outputs
+tmp_sdks/
+03-sdk-static-analysis/tmp_sdks/
+03-sdk-static-analysis/scan_reports/
+*.sarif
+
+# IDE & OS metadata
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Secrets & local env files (safety net)
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx

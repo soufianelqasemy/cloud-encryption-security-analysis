@@ -1,0 +1,91 @@
+{
+  "_document": "Azure Key Vault Configuration Comparison: Insecure vs. Hardened",
+  "_note": "Structured comment keys prefixed with '_' keep this file 100% valid JSON while documenting exact attack vectors and remediations inline.",
+  "insecure_keyvault": {
+    "_risk_level": "CRITICAL",
+    "_attack_vector": "Legacy Access Policies grant blanket 'all' permissions on keys and secrets to a single broad principal; Purge Protection is disabled (allowing permanent destruction of soft-deleted keys by a compromised admin); public network access is unrestricted with no firewall or Private Endpoint.",
+    "_cwe_references": ["CWE-269: Improper Privilege Management", "CWE-284: Improper Access Control"],
+    "type": "Microsoft.KeyVault/vaults",
+    "name": "kv-prod-insecure-example",
+    "properties": {
+      "sku": {
+        "family": "A",
+        "name": "standard"
+      },
+      "tenantId": "00000000-0000-0000-0000-000000000000",
+      "enableRbacAuthorization": false,
+      "enableSoftDelete": true,
+      "enablePurgeProtection": false,
+      "publicNetworkAccess": "Enabled",
+      "networkAcls": {
+        "defaultAction": "Allow",
+        "bypass": "AzureServices",
+        "ipRules": [],
+        "virtualNetworkRules": []
+      },
+      "accessPolicies": [
+        {
+          "tenantId": "00000000-0000-0000-0000-000000000000",
+          "objectId": "11111111-1111-1111-1111-111111111111",
+          "permissions": {
+            "keys": ["all"],
+            "secrets": ["all"],
+            "certificates": ["all"]
+          }
+        }
+      ]
+    }
+  },
+  "hardened_keyvault": {
+    "_risk_level": "LOW (HSM-Backed + RBAC + Purge Protection + Private Network)",
+    "_remediation": [
+      "1. Upgrade SKU to 'premium' (FIPS-validated HSM-backed keys) or use Azure Managed HSM for single-tenant isolation.",
+      "2. Enable Azure RBAC authorization ('enableRbacAuthorization': true) and retire legacy blanket accessPolicies.",
+      "3. Enable Soft Delete (90-day retention) AND Purge Protection ('enablePurgeProtection': true) to prevent permanent crypto-shredding.",
+      "4. Disable public network access and set networkAcls.defaultAction to 'Deny'; route traffic exclusively over Azure Private Link.",
+      "5. Assign separate Entra ID RBAC roles: 'Key Vault Crypto Officer' (key management) vs. 'Key Vault Crypto Service Encryption User' (runtime wrap/unwrap)."
+    ],
+    "type": "Microsoft.KeyVault/vaults",
+    "name": "kv-mef-prod-hardened",
+    "properties": {
+      "sku": {
+        "family": "A",
+        "name": "premium"
+      },
+      "tenantId": "00000000-0000-0000-0000-000000000000",
+      "enableRbacAuthorization": true,
+      "enableSoftDelete": true,
+      "softDeleteRetentionInDays": 90,
+      "enablePurgeProtection": true,
+      "publicNetworkAccess": "Disabled",
+      "networkAcls": {
+        "defaultAction": "Deny",
+        "bypass": "AzureServices",
+        "ipRules": [],
+        "virtualNetworkRules": [
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-prod-sec/providers/Microsoft.Network/virtualNetworks/vnet-prod/subnets/snet-private-endpoints"
+          }
+        ]
+      },
+      "accessPolicies": []
+    },
+    "_recommended_rbac_assignments": [
+      {
+        "role": "Key Vault Crypto Officer",
+        "principal": "sec-kms-admins-group (Entra ID PIM Eligible + MFA)",
+        "scope": "Vault level — manages rotation & key lifecycle, no routine data-plane decrypt needed."
+      },
+      {
+        "role": "Key Vault Crypto Service Encryption User",
+        "principal": "mi-app-workload (Managed Identity)",
+        "scope": "Specific key resource only — wrapKey, unwrapKey, get."
+      },
+      {
+        "role": "Key Vault Reader",
+        "principal": "soc-audit-service-principal",
+        "scope": "Read metadata only; Diagnostic Settings forward AuditEvent logs to SIEM."
+      }
+    ]
+  }
+}

@@ -1,0 +1,114 @@
+{
+  "_document": "AWS KMS Key Policy Comparison: Insecure vs. Hardened (Least Privilege)",
+  "_note": "Structured comment keys prefixed with '_' keep this file 100% valid JSON for automated parsers while documenting attack vectors and remediations inline.",
+  "insecure_policy": {
+    "_risk_level": "CRITICAL",
+    "_attack_vector": "Wildcard Principal ('*') paired with 'kms:*' grants every AWS account/principal full administrative and cryptographic control over the key, enabling unauthorized data decryption, policy takeover, or destructive ScheduleKeyDeletion (crypto-shredding ransomware).",
+    "_cwe_references": ["CWE-269: Improper Privilege Management", "CWE-732: Incorrect Permission Assignment for Critical Resource"],
+    "Version": "2012-10-17",
+    "Statement": [
+      {
+        "Sid": "InsecureWildcardFullAccess",
+        "Effect": "Allow",
+        "Principal": "*",
+        "Action": "kms:*",
+        "Resource": "*"
+      }
+    ]
+  },
+  "hardened_policy": {
+    "_risk_level": "LOW (Least Privilege + Separation of Duties)",
+    "_remediation": [
+      "1. Eliminate wildcard Principal '*' and wildcard Action 'kms:*'.",
+      "2. Separate Key Administration (KeyAdminRole) from cryptographic usage (AppWorkloadRole).",
+      "3. Scope AppWorkloadRole to Encrypt/Decrypt/GenerateDataKey only when invoked via S3 in the target region (kms:ViaService + kms:CallerAccount).",
+      "4. Require EncryptionContext condition (kms:EncryptionContext:aws:s3:arn) to bind ciphertext to a specific bucket and prevent cross-context confused-deputy decryption.",
+      "5. Explicitly deny destructive kms:ScheduleKeyDeletion / kms:DisableKey for non-break-glass principals."
+    ],
+    "Version": "2012-10-17",
+    "Statement": [
+      {
+        "Sid": "AllowAccountRootPolicySafeguard",
+        "Effect": "Allow",
+        "Principal": {
+          "AWS": "arn:aws:iam::111122223333:root"
+        },
+        "Action": [
+          "kms:DescribeKey",
+          "kms:GetKeyPolicy",
+          "kms:PutKeyPolicy"
+        ],
+        "Resource": "*"
+      },
+      {
+        "Sid": "AllowKeyAdminManagementOnly",
+        "_comment": "Admin role manages rotation, grants, and policies — intentionally denied kms:Decrypt to enforce separation of duties.",
+        "Effect": "Allow",
+        "Principal": {
+          "AWS": "arn:aws:iam::111122223333:role/SecurityKMSAdminRole"
+        },
+        "Action": [
+          "kms:Create*",
+          "kms:Describe*",
+          "kms:Enable*",
+          "kms:List*",
+          "kms:Put*",
+          "kms:Update*",
+          "kms:Revoke*",
+          "kms:Disable*",
+          "kms:Get*",
+          "kms:TagResource",
+          "kms:UntagResource",
+          "kms:EnableKeyRotation"
+        ],
+        "Resource": "*",
+        "Condition": {
+          "Bool": {
+            "aws:MultiFactorAuthPresent": "true"
+          }
+        }
+      },
+      {
+        "Sid": "AllowAppDataPlaneViaS3Only",
+        "_comment": "Workload role can only call KMS through S3 in eu-west-3 for the designated bucket prefix.",
+        "Effect": "Allow",
+        "Principal": {
+          "AWS": "arn:aws:iam::111122223333:role/AppDataEncryptionRole"
+        },
+        "Action": [
+          "kms:Encrypt",
+          "kms:Decrypt",
+          "kms:ReEncrypt*",
+          "kms:GenerateDataKey*",
+          "kms:DescribeKey"
+        ],
+        "Resource": "*",
+        "Condition": {
+          "StringEquals": {
+            "kms:ViaService": "s3.eu-west-3.amazonaws.com",
+            "kms:CallerAccount": "111122223333"
+          },
+          "ArnLike": {
+            "kms:EncryptionContext:aws:s3:arn": "arn:aws:s3:::mef-sensitive-archive-prod/*"
+          }
+        }
+      },
+      {
+        "Sid": "DenyUnapprovedKeyDeletion",
+        "_comment": "Blocks permanent crypto-shredding unless executed via a dedicated break-glass role with dual approval.",
+        "Effect": "Deny",
+        "Principal": "*",
+        "Action": [
+          "kms:ScheduleKeyDeletion",
+          "kms:DisableKey"
+        ],
+        "Resource": "*",
+        "Condition": {
+          "ArnNotEquals": {
+            "aws:PrincipalArn": "arn:aws:iam::111122223333:role/BreakGlassKeyCustodianRole"
+          }
+        }
+      }
+    ]
+  }
+}

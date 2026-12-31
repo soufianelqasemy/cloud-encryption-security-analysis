@@ -1,0 +1,78 @@
+{
+  "_document": "Google Cloud KMS IAM & Key Policy Comparison: Insecure vs. Hardened",
+  "_note": "Structured comment keys prefixed with '_' keep this file 100% valid JSON while documenting exact attack vectors and remediations inline.",
+  "insecure_iam_binding": {
+    "_risk_level": "CRITICAL",
+    "_attack_vector": "Combining 'roles/cloudkms.admin' and 'roles/cloudkms.cryptoKeyEncrypterDecrypter' on the same broad principal violates separation of duties: one compromised account can modify IAM bindings, disable key rotation, destroy key versions (after 24h default delay), AND decrypt all sensitive payloads.",
+    "_cwe_references": ["CWE-269: Improper Privilege Management", "CWE-250: Execution with Unnecessary Privileges"],
+    "resource": "projects/mef-prod-project/locations/europe-west1/keyRings/prod-keyring",
+    "bindings": [
+      {
+        "role": "roles/cloudkms.admin",
+        "members": [
+          "group:all-developers@example.org",
+          "serviceAccount:app-runtime@mef-prod-project.iam.gserviceaccount.com"
+        ]
+      },
+      {
+        "role": "roles/cloudkms.cryptoKeyEncrypterDecrypter",
+        "members": [
+          "group:all-developers@example.org",
+          "serviceAccount:app-runtime@mef-prod-project.iam.gserviceaccount.com"
+        ]
+      }
+    ],
+    "cryptoKey_defaults_risk": {
+      "rotationPeriod": null,
+      "destroyScheduledDuration": "86400s",
+      "_comment": "Default 24-hour destruction window is shorter than AWS (7-day min) and Azure (7-day min); no automatic rotation configured."
+    }
+  },
+  "hardened_iam_binding": {
+    "_risk_level": "LOW (Separation of Duties + HSM + Extended Destruction Window)",
+    "_remediation": [
+      "1. Enforce strict separation of duties: security admins hold 'roles/cloudkms.admin' ONLY; runtime service accounts hold only 'roles/cloudkms.cryptoKeyEncrypterDecrypter' (or Encrypter-only for ingest pipelines).",
+      "2. Scope bindings to individual CryptoKey resources rather than the entire KeyRing or Project.",
+      "3. Require IAM Conditions (request time / resource name prefix) and enforce Org Policy restrictions with VPC Service Controls.",
+      "4. Set protectionLevel to 'HSM' (or 'EXTERNAL_VPC' for Cloud EKM / HYOK), configure 90-day automatic rotation, and extend destroyScheduledDuration to 30 days (2592000s)."
+    ],
+    "resource": "projects/mef-prod-project/locations/europe-west1/keyRings/prod-keyring/cryptoKeys/tax-records-dek-kek",
+    "bindings": [
+      {
+        "role": "roles/cloudkms.admin",
+        "members": [
+          "group:kms-key-custodians@example.org"
+        ],
+        "_comment": "No encrypter/decrypter role assigned; cannot decrypt application data."
+      },
+      {
+        "role": "roles/cloudkms.cryptoKeyEncrypterDecrypter",
+        "members": [
+          "serviceAccount:app-decrypt-worker@mef-prod-project.iam.gserviceaccount.com"
+        ],
+        "condition": {
+          "title": "RestrictToTaxRecordsKeyOnly",
+          "description": "Allow encrypt/decrypt strictly on the designated production CryptoKey resource.",
+          "expression": "resource.name.startsWith('projects/mef-prod-project/locations/europe-west1/keyRings/prod-keyring/cryptoKeys/tax-records-dek-kek')"
+        }
+      },
+      {
+        "role": "roles/cloudkms.viewer",
+        "members": [
+          "serviceAccount:soc-audit-reader@mef-prod-project.iam.gserviceaccount.com"
+        ],
+        "_comment": "Read-only metadata inspection; Data Access Audit Logs routed to immutable SIEM sink."
+      }
+    ],
+    "cryptoKey_hardened_settings": {
+      "purpose": "ENCRYPT_DECRYPT",
+      "versionTemplate": {
+        "protectionLevel": "HSM",
+        "algorithm": "GOOGLE_SYMMETRIC_ENCRYPTION"
+      },
+      "rotationPeriod": "7776000s",
+      "destroyScheduledDuration": "2592000s",
+      "_comment": "90-day rotation (7776000s) and 30-day pending destruction window (2592000s) matching hardened AWS/Azure recovery windows."
+    }
+  }
+}
