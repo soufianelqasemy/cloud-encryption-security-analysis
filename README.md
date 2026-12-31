@@ -120,7 +120,7 @@ flowchart TB
 
 ---
 
-## Quick Walkthrough for Recruiters (60 Seconds)
+## Quick Walkthroug (60 Seconds)
 
 | Folder | What It Proves | Start Here |
 | :--- | :--- | :--- |
