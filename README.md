@@ -6,7 +6,7 @@
 [![Compliance](https://img.shields.io/badge/compliance-Law%2009--08%20(CNDP)%20%7C%20DNSSI-d97706?style=flat-square)](01-slr-and-compliance-matrix/morocco-sovereignty-mapping.md)
 [![License: Academic PoW](https://img.shields.io/badge/purpose-PFA%20Engineering%20Proof--of--Work-475569?style=flat-square)](#author)
 
-**A reproducible, zero-cost security engineering study comparing data encryption and key management architectures across AWS, Microsoft Azure, and Google Cloud Platform — grounded in local OpenSSL benchmarks, policy-as-code misconfiguration PoCs, static SDK analysis, and a STRIDE envelope-encryption threat model.** Built as the verifiable engineering proof-of-work for a 2nd-year Academic Project (PFA) targeting technical juries, SOC/Blue Team leaders, and Moroccan public-sector stakeholders (e.g., *Ministry of Economy and Finance / MEF*).
+**A reproducible, zero-cost security engineering study comparing data encryption and key management architectures across AWS, Microsoft Azure, and Google Cloud Platform — grounded in local OpenSSL benchmarks, policy-as-code misconfiguration PoCs, static SDK analysis, and a STRIDE envelope-encryption threat model.** Built as the verifiable engineering proof-of-work for a 2nd-year Academic Project (PFA) targeting technical juries, SOC/Blue Team leaders, and Moroccan public-sector stakeholders .
 
 ---
 
